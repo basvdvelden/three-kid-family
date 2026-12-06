@@ -40,6 +40,26 @@ class PersonTest {
     }
 
     @Test
+    void writesExactlyTheFieldsOfTheAssignment() {
+        String json = """
+                {
+                  "id": 42,
+                  "name": "Ada Lovelace",
+                  "birthDate": "1815-12-10",
+                  "parent1": { "id": 1 },
+                  "parent2": { "id": 2 },
+                  "partner": { "id": 99 },
+                  "children": [{ "id": 77 }, { "id": 78 }]
+                }
+                """;
+        Person person = jsonMapper.readValue(json, Person.class);
+
+        String written = jsonMapper.writeValueAsString(person);
+
+        assertThat(jsonMapper.readTree(written)).isEqualTo(jsonMapper.readTree(json));
+    }
+
+    @Test
     void capturesOnlyTheIdOfAReferencedPerson() {
         String json = """
                 {

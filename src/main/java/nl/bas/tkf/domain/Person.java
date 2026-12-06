@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A person as received and returned by the API.
@@ -45,6 +46,25 @@ public record Person(
 
     public boolean hasPartner(Long personId) {
         return partner != null && partner.id().equals(personId);
+    }
+
+    public boolean hasChild(Long personId) {
+        return children.contains(new PersonReference(personId));
+    }
+
+    /**
+     * The ids of the known parents, in the order parent1, parent2.
+     * Kept out of the JSON on purpose: the method is not named like a getter.
+     */
+    public Set<Long> parentIds() {
+        Set<Long> parentIds = new LinkedHashSet<>();
+        if (parent1 != null) {
+            parentIds.add(parent1.id());
+        }
+        if (parent2 != null) {
+            parentIds.add(parent2.id());
+        }
+        return parentIds;
     }
 
     private static <T> T newerOrOlder(T newer, T older) {
