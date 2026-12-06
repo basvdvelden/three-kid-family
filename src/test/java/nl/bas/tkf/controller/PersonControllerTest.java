@@ -129,6 +129,41 @@ class PersonControllerTest {
         verifyNoInteractions(store, finder);
     }
 
+    @Test
+    void deletesThePeopleWithTheGivenIdsAndRepliesWith204() {
+        assertThat(delete("[17, 99, 2137]"))
+                .hasStatus(204)
+                .body().isEmpty();
+
+        verify(store).delete(List.of(17L, 99L, 2137L));
+        verifyNoInteractions(finder);
+    }
+
+    @Test
+    void repliesWith204WhenThereAreNoIdsToDelete() {
+        assertThat(delete("[]")).hasStatus(204);
+    }
+
+    @Test
+    void repliesWith400WhenAnIdToDeleteIsNull() {
+        assertThat(delete("[17, null]"))
+                .hasStatus(400)
+                .bodyJson().extractingPath("$.detail").isEqualTo("An id to delete cannot be null");
+        verifyNoInteractions(store);
+    }
+
+    @Test
+    void repliesWith400WhenWhatToDeleteIsNotAListOfIds() {
+        assertThat(delete("{ \"id\": 17 }")).hasStatus(400);
+        assertThat(delete("[\"seventeen\"]")).hasStatus(400);
+        assertThat(delete("17")).hasStatus(400);
+        verifyNoInteractions(store);
+    }
+
+    private MvcTestResult delete(String body) {
+        return mvc.delete().uri("/api/v1/people").contentType(MediaType.APPLICATION_JSON).content(body).exchange();
+    }
+
     private MvcTestResult post(String body) {
         return mvc.post().uri("/api/v1/people").contentType(MediaType.APPLICATION_JSON).content(body).exchange();
     }

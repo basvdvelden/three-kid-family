@@ -1,17 +1,21 @@
 package nl.bas.tkf.controller;
 
 import java.util.List;
+import java.util.Objects;
 import nl.bas.tkf.domain.IntegrityViolationException;
 import nl.bas.tkf.domain.PersonStore;
 import nl.bas.tkf.domain.ThreeKidFamilyFinder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/people")
@@ -43,6 +47,19 @@ public class PersonController {
             return ResponseEntity.status(NO_RESPONSE).build();
         }
         return ResponseEntity.ok(matchingPeople);
+    }
+
+    /**
+     * Deletes the people with the given ids and remembers the ids forever: from now on a post of such a person,
+     * or a reference to such a person, is ignored. Replies with 204, also for ids of people we never received.
+     */
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestBody List<Long> ids) {
+        if (ids.stream().anyMatch(Objects::isNull)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An id to delete cannot be null");
+        }
+        store.delete(ids);
     }
 
     @ExceptionHandler(IntegrityViolationException.class)
