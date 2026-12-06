@@ -2,7 +2,6 @@ package nl.bas.tkf.domain;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -15,6 +14,7 @@ import org.springframework.stereotype.Component;
 public class PersonStore {
 
     private final Map<Long, Person> peopleById = new ConcurrentHashMap<>();
+    private final IntegrityChecker integrityChecker = new IntegrityChecker();
 
     /**
      * Stores a person, merging it into the person we already know with the same id, if any.
@@ -32,9 +32,7 @@ public class PersonStore {
                 .map(known -> known.mergedWith(posted))
                 .orElse(posted);
         person = withParentsWhoListThemAsChild(person);
-        checkPartner(person);
-        checkChildren(person);
-        checkParents(person);
+        integrityChecker.check(person, peopleById);
         peopleById.put(person.id(), person);
         referBackToPerson(person);
         return person;
@@ -84,61 +82,5 @@ public class PersonStore {
     private void addReference(long id, UnaryOperator<Person> reference) {
         Person other = find(id).orElse(Person.placeholder(id));
         peopleById.put(id, reference.apply(other));
-    }
-
-    /**
-     * A partner relation goes both ways: if two people name each other, or one names the other,
-     * nobody may name a third person. A partner that is not known (yet) never contradicts anything.
-     */
-    private void checkPartner(Person person) {
-        if (person.partnerId() == null) {
-            return;
-        }
-        long partnerId = person.partnerId();
-
-        Optional<Person> partner = find(partnerId);
-        if (partner.isPresent() && partner.get().partnerId() != null && !partner.get().hasPartner(person.id())) {
-            throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
-                    .formatted(person.id(), partnerId, partnerId, partner.get().partnerId()));
-        }
-
-        for (Person other : peopleById.values()) {
-            if (other.hasPartner(person.id()) && other.id() != partnerId) {
-                throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
-                        .formatted(person.id(), partnerId, other.id(), person.id()));
-            }
-        }
-    }
-
-    /**
-     * A child has at most two parents, so a stored child that already has two other parents
-     * cannot be listed as a child as well. A child with fewer parents, or not known yet, is fine:
-     * that is a missing relation, not a contradiction.
-     */
-    private void checkChildren(Person person) {
-        for (long childId : person.childIds()) {
-            Set<Long> parentIds = find(childId).map(Person::parentIds).orElse(Set.of());
-            if (parentIds.size() >= 2 && !parentIds.contains(person.id())) {
-                throw new IntegrityViolationException("Person %d cannot have child %d: person %d already has parents %s"
-                        .formatted(person.id(), childId, childId, parentIds));
-            }
-        }
-    }
-
-    /**
-     * The other way around: a person with two parents cannot be listed as a child by anyone else.
-     * With fewer than two parents, whoever lists the person as a child has been added as a parent already.
-     */
-    private void checkParents(Person person) {
-        Set<Long> parentIds = person.parentIds();
-        if (parentIds.size() < 2) {
-            return;
-        }
-        for (Person other : peopleById.values()) {
-            if (other.hasChild(person.id()) && !parentIds.contains(other.id())) {
-                throw new IntegrityViolationException("Person %d cannot have parents %s: person %d already lists them as a child"
-                        .formatted(person.id(), parentIds, other.id()));
-            }
-        }
     }
 }
