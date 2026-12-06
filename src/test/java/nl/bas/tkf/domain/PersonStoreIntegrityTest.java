@@ -53,7 +53,7 @@ class PersonStoreIntegrityTest {
         assertThatThrownBy(() -> store.save(personWithPartner(1L, 3L)))
                 .isInstanceOf(IntegrityViolationException.class)
                 .hasMessage("Person 1 cannot have partner 3: person 2 already has partner 1");
-        assertThat(store.find(1L)).isEmpty();
+        assertThat(store.find(1L).orElseThrow().partnerId()).isEqualTo(2L);
     }
 
     @Test
@@ -171,7 +171,7 @@ class PersonStoreIntegrityTest {
         assertThatThrownBy(() -> store.save(personWithParents(5L, 2L, 3L)))
                 .isInstanceOf(IntegrityViolationException.class)
                 .hasMessage("Person 5 cannot have parents [2, 3]: person 1 already lists them as a child");
-        assertThat(store.find(5L)).isEmpty();
+        assertThat(store.find(5L).orElseThrow().parentIds()).containsExactly(1L);
     }
 
     @Test

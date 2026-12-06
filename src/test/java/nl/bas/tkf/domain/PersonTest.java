@@ -33,6 +33,57 @@ class PersonTest {
     }
 
     @Test
+    void aPlaceholderOnlyKnowsItsId() {
+        assertThat(Person.placeholder(7L)).isEqualTo(new Person(7L, null, null, null, null, null, null));
+    }
+
+    @Test
+    void fillsInAMissingPartnerButNeverReplacesOne() {
+        Person single = Person.placeholder(1L);
+        Person partnered = new Person(1L, null, null, null, null, 4L, null);
+
+        assertThat(single.withPartnerIfMissing(9L).partnerId()).isEqualTo(9L);
+        assertThat(partnered.withPartnerIfMissing(9L).partnerId()).isEqualTo(4L);
+    }
+
+    @Test
+    void fillsInParentsIntoFreeSlotsButNeverReplacesOne() {
+        Person person = Person.placeholder(1L);
+
+        Person withOneParent = person.withParentIfRoom(2L);
+        Person withTwoParents = withOneParent.withParentIfRoom(3L);
+
+        assertThat(withOneParent.parentIds()).containsExactly(2L);
+        assertThat(withTwoParents.parentIds()).containsExactly(2L, 3L);
+        assertThat(withTwoParents.withParentIfRoom(4L)).isEqualTo(withTwoParents);
+    }
+
+    @Test
+    void fillsInAParentIntoTheFreeSlotWhicheverSlotThatIs() {
+        Person onlyParent2 = new Person(1L, null, null, null, 3L, null, null);
+
+        Person filledIn = onlyParent2.withParentIfRoom(2L);
+
+        assertThat(filledIn.parent1Id()).isEqualTo(2L);
+        assertThat(filledIn.parent2Id()).isEqualTo(3L);
+    }
+
+    @Test
+    void doesNotAddAParentThatIsAlreadyOne() {
+        Person person = new Person(1L, null, null, 2L, null, null, null);
+
+        assertThat(person.withParentIfRoom(2L)).isEqualTo(person);
+    }
+
+    @Test
+    void addsAChildOnlyOnce() {
+        Person person = new Person(1L, null, null, null, null, null, List.of(5L));
+
+        assertThat(person.withChild(6L).childIds()).containsExactly(5L, 6L);
+        assertThat(person.withChild(5L)).isEqualTo(person);
+    }
+
+    @Test
     void knowsItsPartnerChildrenAndParents() {
         Person person = new Person(1L, null, null, 2L, 3L, 4L, List.of(5L, 6L));
 

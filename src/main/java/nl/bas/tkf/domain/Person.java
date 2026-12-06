@@ -1,6 +1,7 @@
 package nl.bas.tkf.domain;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,14 @@ public record Person(
     }
 
     /**
+     * A person we only know by id, because someone else refers to them.
+     * Posting the person itself later merges into the placeholder.
+     */
+    public static Person placeholder(long id) {
+        return new Person(id, null, null, null, null, null, null);
+    }
+
+    /**
      * Merges a newer post of this same person into what we already know.
      * Fields that are present in the update replace the old value; missing or null fields keep it.
      * An empty list of children counts as missing, so children can be replaced but never cleared.
@@ -40,6 +49,44 @@ public record Person(
                 newerOrOlder(update.parent2Id, parent2Id),
                 newerOrOlder(update.partnerId, partnerId),
                 update.childIds.isEmpty() ? childIds : update.childIds);
+    }
+
+    /**
+     * Fills in the partner if we do not know one yet; never replaces a known partner.
+     */
+    public Person withPartnerIfMissing(long personId) {
+        if (partnerId != null) {
+            return this;
+        }
+        return new Person(id, name, birthDate, parent1Id, parent2Id, personId, childIds);
+    }
+
+    /**
+     * Fills in a parent if there is a free parent slot; never replaces a known parent.
+     */
+    public Person withParentIfRoom(long personId) {
+        if (parentIds().contains(personId)) {
+            return this;
+        }
+        if (parent1Id == null) {
+            return new Person(id, name, birthDate, personId, parent2Id, partnerId, childIds);
+        }
+        if (parent2Id == null) {
+            return new Person(id, name, birthDate, parent1Id, personId, partnerId, childIds);
+        }
+        return this;
+    }
+
+    /**
+     * Adds a child unless it is listed already.
+     */
+    public Person withChild(long personId) {
+        if (hasChild(personId)) {
+            return this;
+        }
+        List<Long> children = new ArrayList<>(childIds);
+        children.add(personId);
+        return new Person(id, name, birthDate, parent1Id, parent2Id, partnerId, children);
     }
 
     public boolean hasPartner(long personId) {
