@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentSkipListMap;
+import java.util.TreeMap;
 import org.springframework.stereotype.Component;
 
 /**
@@ -16,6 +16,11 @@ import org.springframework.stereotype.Component;
  * matches only depends on the person, on their children, and on what we know about those children, so after a
  * save only the people who changed and the people who list them as a child have to be checked again.
  * Whether a child is under 18 also changes when a day passes, so on a new day everyone is checked again.
+ *
+ * <p>Whoever asks gets an immutable snapshot that is published in one step after a save, so nobody can see
+ * half of the effect of a save. Locks are always taken in the order store, then finder: a save holds the lock
+ * of the store when it calls {@link #recheckAfterSave}. So while holding the lock of this finder, only read
+ * the store with the methods that do not lock ({@code find} and {@code findAll}).
  */
 @Component
 public class ThreeKidFamilyFinder {
@@ -26,10 +31,14 @@ public class ThreeKidFamilyFinder {
     private final Clock clock;
 
     /** The people who match, by id. Only changed while holding the lock of this finder. */
-    private volatile ConcurrentSkipListMap<Long, Person> matchingPeople = new ConcurrentSkipListMap<>();
+    private final TreeMap<Long, Person> matchingPeople = new TreeMap<>();
 
-    /** The day that {@link #matchingPeople} was worked out for, or null if that has not happened yet. */
-    private volatile LocalDate matchingPeopleDay;
+    /** What was last published, starting with nothing worked out yet. */
+    private volatile Matches published = new Matches(null, List.of());
+
+    /** The people who matched on a day, ordered by id. */
+    private record Matches(LocalDate day, List<Person> people) {
+    }
 
     public ThreeKidFamilyFinder(PersonStore store, Clock clock) {
         this.store = store;
@@ -42,10 +51,11 @@ public class ThreeKidFamilyFinder {
      */
     public List<Person> findMatchingPeople() {
         LocalDate today = LocalDate.now(clock);
-        if (!today.equals(matchingPeopleDay)) {
-            recheckEveryone(today);
+        Matches matches = published;
+        if (!today.equals(matches.day())) {
+            matches = recheckEveryone(today);
         }
-        return List.copyOf(matchingPeople.values());
+        return matches.people();
     }
 
     /**
@@ -53,37 +63,48 @@ public class ThreeKidFamilyFinder {
      */
     private synchronized void recheckAfterSave(Set<Long> changedIds) {
         LocalDate today = LocalDate.now(clock);
-        if (!today.equals(matchingPeopleDay)) {
+        if (!today.equals(published.day())) {
             recheckEveryone(today);
             return;
         }
+        boolean changed = false;
         for (long id : changedIds) {
-            recheck(id, today);
+            changed |= recheck(id, today);
             for (Person parent : store.findListingAsChild(id)) {
-                recheck(parent.id(), today);
+                changed |= recheck(parent.id(), today);
             }
         }
+        if (changed) {
+            publish(today);
+        }
     }
 
-    private synchronized void recheckEveryone(LocalDate today) {
-        if (today.equals(matchingPeopleDay)) {
-            return;
+    private synchronized Matches recheckEveryone(LocalDate today) {
+        if (today.equals(published.day())) {
+            return published;
         }
-        ConcurrentSkipListMap<Long, Person> everyoneWhoMatches = new ConcurrentSkipListMap<>();
+        matchingPeople.clear();
         store.findAll()
                 .filter(person -> matches(person, today))
-                .forEach(person -> everyoneWhoMatches.put(person.id(), person));
-        matchingPeople = everyoneWhoMatches;
-        matchingPeopleDay = today;
+                .forEach(person -> matchingPeople.put(person.id(), person));
+        return publish(today);
     }
 
-    private void recheck(long id, LocalDate today) {
+    private Matches publish(LocalDate today) {
+        published = new Matches(today, List.copyOf(matchingPeople.values()));
+        return published;
+    }
+
+    /**
+     * @return whether the people who match changed: somebody started or stopped matching, or a person who
+     *         matches is different now
+     */
+    private boolean recheck(long id, LocalDate today) {
         Optional<Person> person = store.find(id).filter(found -> matches(found, today));
         if (person.isPresent()) {
-            matchingPeople.put(id, person.get());
-        } else {
-            matchingPeople.remove(id);
+            return !person.get().equals(matchingPeople.put(id, person.get()));
         }
+        return matchingPeople.remove(id) != null;
     }
 
     private boolean matches(Person person, LocalDate today) {

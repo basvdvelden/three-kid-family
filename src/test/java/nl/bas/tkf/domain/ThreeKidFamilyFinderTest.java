@@ -11,6 +11,8 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class ThreeKidFamilyFinderTest {
@@ -166,6 +168,34 @@ class ThreeKidFamilyFinderTest {
                 TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
         assertThat(lateFinder.findMatchingPeople()).extracting(Person::id).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void neverShowsHalfOfWhatOneSaveChangesToWhoMatches() throws InterruptedException {
+        postPartners(1L, 2L, 11L, 12L, 13L);
+        postChild(11L, AN_ADULT, 1L, 2L);
+        postChild(12L, AN_ADULT, 1L, 2L);
+        postChild(13L, AN_ADULT, 1L, 2L);
+        AtomicBoolean saving = new AtomicBoolean(true);
+        AtomicReference<List<Long>> halfOfTheFamily = new AtomicReference<>();
+        Thread reader = new Thread(() -> {
+            while (saving.get()) {
+                List<Long> ids = finder.findMatchingPeople().stream().map(Person::id).toList();
+                if (ids.size() == 1) {
+                    halfOfTheFamily.compareAndSet(null, ids);
+                }
+            }
+        });
+        reader.start();
+
+        for (int i = 0; i < 20_000; i++) {
+            postChild(11L, A_CHILD, null, null); // both partners start to match in this one save
+            postChild(11L, AN_ADULT, null, null); // and both stop in this one
+        }
+        saving.set(false);
+        reader.join();
+
+        assertThat(halfOfTheFamily.get()).as("the ids that were found while the other partner was missing").isNull();
     }
 
     @Test
