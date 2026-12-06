@@ -78,11 +78,16 @@ class PeopleApiIntegrationTest {
 
     static Stream<Arguments> ordersToPostAFamilyIn() {
         return Stream.of(
-                order("parents first", f -> List.of(f.parent1, f.parent2, f.youngChild, f.olderChild, f.oldestChild)),
-                order("children first", f -> List.of(f.youngChild, f.olderChild, f.oldestChild, f.parent1, f.parent2)),
-                order("one parent, the children, the other parent", f -> List.of(f.parent1, f.youngChild, f.olderChild, f.oldestChild, f.parent2)),
-                order("interleaved", f -> List.of(f.youngChild, f.parent1, f.olderChild, f.parent2, f.oldestChild)),
-                order("the other way around", f -> List.of(f.oldestChild, f.olderChild, f.youngChild, f.parent2, f.parent1)));
+                order("parents first",
+                        f -> List.of(f.parent1, f.parent2, f.youngChild, f.olderChild, f.oldestChild)),
+                order("children first",
+                        f -> List.of(f.youngChild, f.olderChild, f.oldestChild, f.parent1, f.parent2)),
+                order("one parent, the children, the other parent",
+                        f -> List.of(f.parent1, f.youngChild, f.olderChild, f.oldestChild, f.parent2)),
+                order("interleaved",
+                        f -> List.of(f.youngChild, f.parent1, f.olderChild, f.parent2, f.oldestChild)),
+                order("the other way around",
+                        f -> List.of(f.oldestChild, f.olderChild, f.youngChild, f.parent2, f.parent1)));
     }
 
     private static Arguments order(String name, Function<Family, List<PersonJson>> orderOfPosts) {

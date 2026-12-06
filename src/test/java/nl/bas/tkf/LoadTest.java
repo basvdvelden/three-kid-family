@@ -188,20 +188,23 @@ class LoadTest {
     private void report(int requests, double seconds, long[] latencies, long responseBytes, int ok, int noResponse) {
         long[] sorted = latencies.clone();
         Arrays.sort(sorted);
-        System.out.printf("%n=== Load test: %d families, %d requests, %d clients, %.0f%% of families with three children ===%n",
+        System.out.printf("%n=== Load test: %d families, %d requests, %d clients, "
+                + "%.0f%% of families with three children ===%n",
                 FAMILIES, requests, CLIENTS, THREE_KID_SHARE * 100);
         System.out.printf("total time      %.1f s%n", seconds);
         System.out.printf("throughput      %.0f requests/s%n", requests / seconds);
         System.out.printf("latency         p50 %.2f ms   p95 %.2f ms   p99 %.2f ms   max %.1f ms%n",
                 millis(sorted[sorted.length / 2]), millis(sorted[sorted.length * 95 / 100]),
                 millis(sorted[sorted.length * 99 / 100]), millis(sorted[sorted.length - 1]));
-        System.out.printf("responses       %d x 200, %d x 444, average %.0f bytes%n", ok, noResponse, (double) responseBytes / requests);
+        System.out.printf("responses       %d x 200, %d x 444, average %.0f bytes%n",
+                ok, noResponse, (double) responseBytes / requests);
         System.out.print("mean latency per stage of the run (a growing number means the cost grows with the store):\n");
         for (int stage = 0; stage < STAGES; stage++) {
             int from = requests * stage / STAGES;
             int to = requests * (stage + 1) / STAGES;
             double mean = Arrays.stream(latencies, from, to).average().orElse(0);
-            System.out.printf("  %3d%%-%3d%%   %.2f ms%n", stage * 100 / STAGES, (stage + 1) * 100 / STAGES, mean / 1e6);
+            System.out.printf("  %3d%%-%3d%%   %.2f ms%n",
+                    stage * 100 / STAGES, (stage + 1) * 100 / STAGES, mean / 1e6);
         }
         System.out.println();
     }

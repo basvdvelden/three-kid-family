@@ -54,7 +54,8 @@ class PersonDtoTest {
 
     @Test
     void anUnknownPersonIsWrittenWithoutRelations() {
-        String written = jsonMapper.writeValueAsString(PersonDto.from(new Person(42L, null, null, null, null, null, null)));
+        String written = jsonMapper.writeValueAsString(
+                PersonDto.from(new Person(42L, null, null, null, null, null, null)));
 
         assertThat(jsonMapper.readTree(written)).isEqualTo(jsonMapper.readTree("""
                 { "id": 42, "name": null, "birthDate": null,

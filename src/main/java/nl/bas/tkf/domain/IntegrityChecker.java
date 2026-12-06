@@ -38,8 +38,9 @@ class IntegrityChecker {
 
         for (Person other : store.findNamingAsPartner(person.id())) {
             if (other.id() != partnerId) {
-                throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
-                        .formatted(person.id(), partnerId, other.id(), person.id()));
+                throw new IntegrityViolationException(
+                        "Person %d cannot have partner %d: person %d already has partner %d"
+                                .formatted(person.id(), partnerId, other.id(), person.id()));
             }
         }
     }
@@ -70,8 +71,9 @@ class IntegrityChecker {
         }
         for (Person other : store.findListingAsChild(person.id())) {
             if (!parentIds.contains(other.id())) {
-                throw new IntegrityViolationException("Person %d cannot have parents %s: person %d already lists them as a child"
-                        .formatted(person.id(), parentIds, other.id()));
+                throw new IntegrityViolationException(
+                        "Person %d cannot have parents %s: person %d already lists them as a child"
+                                .formatted(person.id(), parentIds, other.id()));
             }
         }
     }
