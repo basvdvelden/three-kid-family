@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -33,6 +34,16 @@ class PeopleApiErrorsIntegrationTest {
             "{ \"id\": 1, \"partner\": 2 }"})
     void repliesWith400WhenTheBodyIsNotAPersonAsDescribed(String body) {
         post(body).expectStatus().isBadRequest();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{ \"id\": 1 }", "[\"seventeen\"]", "[1, null]", "17"})
+    void repliesWith400WhenWhatToDeleteIsNotAListOfIds(String body) {
+        client.method(HttpMethod.DELETE).uri("/api/v1/people")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .expectStatus().isBadRequest();
     }
 
     @Test

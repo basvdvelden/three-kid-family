@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
@@ -211,6 +212,65 @@ class PeopleApiIntegrationTest {
                 .flatMap(family -> Stream.of(family.parent1, family.parent2))
                 .toArray(PersonJson[]::new);
         postAndExpectMatches(person(99999), allParents);
+    }
+
+    @Test
+    void repliesWith204AndNoBodyWhenPeopleAreDeleted() {
+        delete("[1, 2, 404]")
+                .expectStatus().isNoContent()
+                .expectBody().isEmpty();
+    }
+
+    @Test
+    void stopsMatchingAFamilyThatLosesAChildAndIgnoresTheChildWhenItIsPostedAgain() {
+        Family family = new Family(0);
+        postAll(family.all());
+
+        delete("[13]").expectStatus().isNoContent();
+
+        postAndExpectNoMatch(person(999)); // two children are left
+        postAndExpectNoMatch(family.oldestChild); // ignored
+        postAndExpectNoMatch(family.parent1); // lists the deleted child again, which is ignored
+        postAndExpectNoMatch(family.parent2);
+    }
+
+    @Test
+    void stopsMatchingAPartnerOfADeletedPersonAndIgnoresThemWhenTheyArePostedAgain() {
+        Family family = new Family(0);
+        postAll(family.all());
+
+        delete("[2]").expectStatus().isNoContent();
+
+        postAndExpectNoMatch(person(999)); // the other partner has no partner anymore
+        postAndExpectNoMatch(family.parent2); // ignored
+        postAndExpectNoMatch(family.parent1); // names the deleted partner again, which is ignored
+    }
+
+    @Test
+    void ignoresPeopleWhoWereDeletedBeforeTheyWereEverPosted() {
+        Family family = new Family(0);
+        delete("[13]").expectStatus().isNoContent();
+
+        family.all().forEach(this::postAndExpectNoMatch);
+    }
+
+    @Test
+    void stillFindsTheOtherFamiliesWhenSomebodyIsDeleted() {
+        Family first = new Family(0);
+        Family second = new Family(100);
+        postAll(first.all());
+        postAll(second.all());
+
+        delete("[13, 404]").expectStatus().isNoContent();
+
+        postAndExpectMatches(person(999), second.parent1, second.parent2);
+    }
+
+    private RestTestClient.ResponseSpec delete(String idsJson) {
+        return client.method(HttpMethod.DELETE).uri("/api/v1/people")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(idsJson)
+                .exchange();
     }
 
     private RestTestClient.ResponseSpec post(Object person) {
