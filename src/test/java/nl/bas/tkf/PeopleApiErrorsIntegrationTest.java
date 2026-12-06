@@ -20,18 +20,9 @@ class PeopleApiErrorsIntegrationTest {
     @Autowired
     private RestTestClient client;
 
-    @Test
-    void repliesWith400AndTheReasonWhenThePersonHasNoId() {
-        post("{ \"name\": \"Nobody\" }")
-                .expectStatus().isBadRequest()
-                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
-                .expectBody()
-                .jsonPath("$.status").isEqualTo(400)
-                .jsonPath("$.detail").isEqualTo("id is required");
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {
+            "{ \"name\": \"Nobody\" }",
             "this is not json",
             "[]",
             "{ \"id\": \"seventeen\" }",
