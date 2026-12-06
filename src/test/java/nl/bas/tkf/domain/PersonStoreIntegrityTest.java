@@ -181,7 +181,7 @@ class PersonStoreIntegrityTest {
 
         assertThatThrownBy(() -> store.save(personWithParents(5L, null, 3L)))
                 .isInstanceOf(IntegrityViolationException.class);
-        assertThat(store.find(5L).orElseThrow().parentIds()).containsExactly(2L);
+        assertThat(store.find(5L).orElseThrow().parentIds()).containsExactly(2L, 1L);
     }
 
     private static Person personWithPartner(long id, Long partnerId) {

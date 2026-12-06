@@ -30,6 +30,7 @@ public class PersonStore {
         Person person = find(posted.id())
                 .map(known -> known.mergedWith(posted))
                 .orElse(posted);
+        person = withParentsWhoListThemAsChild(person);
         checkPartner(person);
         checkChildren(person);
         checkParents(person);
@@ -40,6 +41,20 @@ public class PersonStore {
 
     public Optional<Person> find(long id) {
         return Optional.ofNullable(peopleById.get(id));
+    }
+
+    /**
+     * Posting a person must not lose the parents that were filled in for it because they list it as a child,
+     * for instance when the person names only its other parent. They stay parents as long as there is room.
+     */
+    private Person withParentsWhoListThemAsChild(Person person) {
+        Person result = person;
+        for (Person other : peopleById.values()) {
+            if (other.hasChild(person.id())) {
+                result = result.withParentIfRoom(other.id());
+            }
+        }
+        return result;
     }
 
     /**
@@ -104,7 +119,7 @@ public class PersonStore {
 
     /**
      * The other way around: a person with two parents cannot be listed as a child by anyone else.
-     * With fewer than two parents there is still room for whoever lists the person as their child.
+     * With fewer than two parents, whoever lists the person as a child has been added as a parent already.
      */
     private void checkParents(Person person) {
         Set<Long> parentIds = person.parentIds();

@@ -75,6 +75,24 @@ class PersonStorePlaceholderTest {
     }
 
     @Test
+    void aPostedChildKeepsTheParentWhoListsItWhenItNamesOnlyItsOtherParent() {
+        store.save(new Person(10L, null, null, null, null, null, List.of(4L)));
+
+        Person child = store.save(new Person(4L, "Byron", null, 11L, null, null, null));
+
+        assertThat(child.parentIds()).containsExactlyInAnyOrder(10L, 11L);
+    }
+
+    @Test
+    void aPostedChildKeepsTheParentWhoListsItWhenItNamesThatParentAgain() {
+        store.save(new Person(10L, null, null, null, null, null, List.of(4L)));
+
+        Person child = store.save(new Person(4L, "Byron", null, 10L, 11L, null, null));
+
+        assertThat(child.parentIds()).containsExactlyInAnyOrder(10L, 11L);
+    }
+
+    @Test
     void aRejectedPersonLeavesNoPlaceholdersBehind() {
         store.save(new Person(2L, null, null, null, null, 3L, null));
 
