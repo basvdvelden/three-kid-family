@@ -43,6 +43,10 @@ public record Person(
                 update.children.isEmpty() ? children : update.children);
     }
 
+    public boolean hasPartner(Long personId) {
+        return partner != null && partner.id().equals(personId);
+    }
+
     private static <T> T newerOrOlder(T newer, T older) {
         return newer != null ? newer : older;
     }
