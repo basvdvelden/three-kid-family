@@ -96,4 +96,56 @@ class PersonTest {
         assertThatThrownBy(() -> new Person(1L, null, null, null, null, null, children))
                 .isInstanceOf(NullPointerException.class);
     }
+
+    @Test
+    void mergingAnUpdateWithoutFieldsKeepsEverythingWeKnow() {
+        Person known = new Person(1L, "Ada", LocalDate.of(1815, 12, 10),
+                new PersonReference(2L), new PersonReference(3L), new PersonReference(4L),
+                List.of(new PersonReference(5L)));
+
+        Person merged = known.mergedWith(new Person(1L, null, null, null, null, null, null));
+
+        assertThat(merged).isEqualTo(known);
+    }
+
+    @Test
+    void mergingAnUpdateReplacesTheFieldsItContains() {
+        Person known = new Person(1L, "Ada", LocalDate.of(1815, 12, 10),
+                new PersonReference(2L), new PersonReference(3L), new PersonReference(4L),
+                List.of(new PersonReference(5L)));
+        Person update = new Person(1L, "Ada King", LocalDate.of(1816, 1, 1),
+                new PersonReference(20L), new PersonReference(30L), new PersonReference(40L),
+                List.of(new PersonReference(50L), new PersonReference(60L)));
+
+        assertThat(known.mergedWith(update)).isEqualTo(update);
+    }
+
+    @Test
+    void mergingFillsInFieldsThatWereUnknownSoFar() {
+        Person known = new Person(1L, "Ada", null, null, null, null, null);
+        Person update = new Person(1L, null, LocalDate.of(1815, 12, 10), null, null, new PersonReference(4L), null);
+
+        Person merged = known.mergedWith(update);
+
+        assertThat(merged.name()).isEqualTo("Ada");
+        assertThat(merged.birthDate()).isEqualTo(LocalDate.of(1815, 12, 10));
+        assertThat(merged.partner()).isEqualTo(new PersonReference(4L));
+    }
+
+    @Test
+    void mergingAnEmptyListOfChildrenKeepsTheKnownChildren() {
+        Person known = new Person(1L, null, null, null, null, null, List.of(new PersonReference(5L)));
+
+        Person merged = known.mergedWith(new Person(1L, null, null, null, null, null, List.of()));
+
+        assertThat(merged.children()).containsExactly(new PersonReference(5L));
+    }
+
+    @Test
+    void cannotMergeADifferentPerson() {
+        Person known = new Person(1L, null, null, null, null, null, null);
+        Person other = new Person(2L, null, null, null, null, null, null);
+
+        assertThatThrownBy(() -> known.mergedWith(other)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

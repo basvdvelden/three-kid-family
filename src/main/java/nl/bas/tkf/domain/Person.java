@@ -23,4 +23,27 @@ public record Person(
         // Never null, never duplicated: listing the same child twice must not count as two children.
         children = children == null ? List.of() : List.copyOf(new LinkedHashSet<>(children));
     }
+
+    /**
+     * Merges a newer post of this same person into what we already know.
+     * Fields that are present in the update replace the old value; missing or null fields keep it.
+     * An empty list of children counts as missing, so children can be replaced but never cleared.
+     */
+    public Person mergedWith(Person update) {
+        if (!id.equals(update.id)) {
+            throw new IllegalArgumentException("Cannot merge person " + update.id + " into person " + id);
+        }
+        return new Person(
+                id,
+                newerOrOlder(update.name, name),
+                newerOrOlder(update.birthDate, birthDate),
+                newerOrOlder(update.parent1, parent1),
+                newerOrOlder(update.parent2, parent2),
+                newerOrOlder(update.partner, partner),
+                update.children.isEmpty() ? children : update.children);
+    }
+
+    private static <T> T newerOrOlder(T newer, T older) {
+        return newer != null ? newer : older;
+    }
 }
