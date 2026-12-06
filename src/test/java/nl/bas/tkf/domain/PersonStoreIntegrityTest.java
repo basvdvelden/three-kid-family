@@ -3,7 +3,6 @@ package nl.bas.tkf.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -82,7 +81,7 @@ class PersonStoreIntegrityTest {
 
         assertThatThrownBy(() -> store.save(personWithPartner(1L, 3L)))
                 .isInstanceOf(IntegrityViolationException.class);
-        assertThat(store.find(1L).orElseThrow().partner()).isEqualTo(new PersonReference(2L));
+        assertThat(store.find(1L).orElseThrow().partnerId()).isEqualTo(2L);
     }
 
     @Test
@@ -91,7 +90,7 @@ class PersonStoreIntegrityTest {
 
         Person saved = store.save(new Person(1L, "Ada", null, null, null, null, List.of()));
 
-        assertThat(saved.partner()).isEqualTo(new PersonReference(2L));
+        assertThat(saved.partnerId()).isEqualTo(2L);
     }
 
     @Test
@@ -185,19 +184,15 @@ class PersonStoreIntegrityTest {
         assertThat(store.find(5L).orElseThrow().parentIds()).containsExactly(2L);
     }
 
-    private static Person personWithPartner(Long id, Long partnerId) {
-        PersonReference partner = partnerId == null ? null : new PersonReference(partnerId);
-        return new Person(id, null, null, null, null, partner, null);
+    private static Person personWithPartner(long id, Long partnerId) {
+        return new Person(id, null, null, null, null, partnerId, null);
     }
 
-    private static Person personWithParents(Long id, Long parent1Id, Long parent2Id) {
-        PersonReference parent1 = parent1Id == null ? null : new PersonReference(parent1Id);
-        PersonReference parent2 = parent2Id == null ? null : new PersonReference(parent2Id);
-        return new Person(id, null, null, parent1, parent2, null, null);
+    private static Person personWithParents(long id, Long parent1Id, Long parent2Id) {
+        return new Person(id, null, null, parent1Id, parent2Id, null, null);
     }
 
-    private static Person personWithChildren(Long id, Long... childIds) {
-        List<PersonReference> children = Arrays.stream(childIds).map(PersonReference::new).toList();
-        return new Person(id, null, null, null, null, null, children);
+    private static Person personWithChildren(long id, Long... childIds) {
+        return new Person(id, null, null, null, null, null, List.of(childIds));
     }
 }

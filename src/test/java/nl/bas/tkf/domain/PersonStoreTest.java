@@ -28,13 +28,13 @@ class PersonStoreTest {
 
     @Test
     void savingAnExistingPersonMergesInsteadOfReplacing() {
-        store.save(new Person(1L, "Ada", null, null, null, null, List.of(new PersonReference(5L))));
+        store.save(new Person(1L, "Ada", null, null, null, null, List.of(5L)));
 
         Person saved = store.save(new Person(1L, null, LocalDate.of(1815, 12, 10), null, null, null, null));
 
         assertThat(saved.name()).isEqualTo("Ada");
         assertThat(saved.birthDate()).isEqualTo(LocalDate.of(1815, 12, 10));
-        assertThat(saved.children()).containsExactly(new PersonReference(5L));
+        assertThat(saved.childIds()).containsExactly(5L);
         assertThat(store.find(1L)).contains(saved);
     }
 

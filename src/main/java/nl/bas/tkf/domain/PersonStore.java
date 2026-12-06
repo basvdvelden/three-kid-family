@@ -34,7 +34,7 @@ public class PersonStore {
         return person;
     }
 
-    public Optional<Person> find(Long id) {
+    public Optional<Person> find(long id) {
         return Optional.ofNullable(peopleById.get(id));
     }
 
@@ -43,19 +43,19 @@ public class PersonStore {
      * nobody may name a third person. A partner that is not known (yet) never contradicts anything.
      */
     private void checkPartner(Person person) {
-        if (person.partner() == null) {
+        if (person.partnerId() == null) {
             return;
         }
-        Long partnerId = person.partner().id();
+        long partnerId = person.partnerId();
 
         Optional<Person> partner = find(partnerId);
-        if (partner.isPresent() && partner.get().partner() != null && !partner.get().hasPartner(person.id())) {
+        if (partner.isPresent() && partner.get().partnerId() != null && !partner.get().hasPartner(person.id())) {
             throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
-                    .formatted(person.id(), partnerId, partnerId, partner.get().partner().id()));
+                    .formatted(person.id(), partnerId, partnerId, partner.get().partnerId()));
         }
 
         for (Person other : peopleById.values()) {
-            if (other.hasPartner(person.id()) && !other.id().equals(partnerId)) {
+            if (other.hasPartner(person.id()) && other.id() != partnerId) {
                 throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
                         .formatted(person.id(), partnerId, other.id(), person.id()));
             }
@@ -68,11 +68,11 @@ public class PersonStore {
      * that is a missing relation, not a contradiction.
      */
     private void checkChildren(Person person) {
-        for (PersonReference childReference : person.children()) {
-            Set<Long> parentIds = find(childReference.id()).map(Person::parentIds).orElse(Set.of());
+        for (long childId : person.childIds()) {
+            Set<Long> parentIds = find(childId).map(Person::parentIds).orElse(Set.of());
             if (parentIds.size() >= 2 && !parentIds.contains(person.id())) {
                 throw new IntegrityViolationException("Person %d cannot have child %d: person %d already has parents %s"
-                        .formatted(person.id(), childReference.id(), childReference.id(), parentIds));
+                        .formatted(person.id(), childId, childId, parentIds));
             }
         }
     }
