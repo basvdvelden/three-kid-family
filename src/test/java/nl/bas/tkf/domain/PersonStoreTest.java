@@ -1,9 +1,12 @@
 package nl.bas.tkf.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
@@ -36,6 +39,40 @@ class PersonStoreTest {
         assertThat(saved.birthDate()).isEqualTo(LocalDate.of(1815, 12, 10));
         assertThat(saved.childIds()).containsExactly(5L);
         assertThat(store.find(1L)).contains(saved);
+    }
+
+    @Test
+    void tellsTheListenersWhichPeopleWereStoredOrChanged() {
+        List<Set<Long>> notifications = new ArrayList<>();
+        store.onChange(changedIds -> notifications.add(Set.copyOf(changedIds)));
+
+        store.save(new Person(1L, null, null, null, null, 2L, List.of(5L)));
+
+        assertThat(notifications).containsExactly(Set.of(1L, 2L, 5L));
+    }
+
+    @Test
+    void onlyTellsAboutPeopleWhoReallyChangedWhenAPersonIsPostedAgain() {
+        List<Set<Long>> notifications = new ArrayList<>();
+        Person ada = new Person(1L, null, null, null, null, 2L, List.of(5L));
+        store.save(ada);
+        store.onChange(changedIds -> notifications.add(Set.copyOf(changedIds)));
+
+        store.save(ada);
+
+        assertThat(notifications).containsExactly(Set.of(1L));
+    }
+
+    @Test
+    void doesNotTellTheListenersAboutAPostThatIsRejected() {
+        List<Set<Long>> notifications = new ArrayList<>();
+        store.save(new Person(2L, null, null, null, null, 3L, null));
+        store.onChange(changedIds -> notifications.add(Set.copyOf(changedIds)));
+
+        assertThatThrownBy(() -> store.save(new Person(1L, null, null, null, null, 2L, null)))
+                .isInstanceOf(IntegrityViolationException.class);
+
+        assertThat(notifications).isEmpty();
     }
 
     @Test

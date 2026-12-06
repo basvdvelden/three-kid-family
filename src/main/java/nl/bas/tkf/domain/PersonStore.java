@@ -1,5 +1,6 @@
 package nl.bas.tkf.domain;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
@@ -26,6 +28,8 @@ public class PersonStore {
     private final Map<Long, Set<Long>> idsListingAsChild = new HashMap<>();
     private final Map<Long, Set<Long>> idsNamingAsPartner = new HashMap<>();
     private final IntegrityChecker integrityChecker = new IntegrityChecker();
+    private final List<Consumer<Set<Long>>> changeListeners = new ArrayList<>();
+    private final Set<Long> idsChangedBySave = new LinkedHashSet<>();
 
     /**
      * Stores a person, merging it into the person we already know with the same id, if any.
@@ -33,12 +37,14 @@ public class PersonStore {
      * and is given a reference back to this person.
      * Checking the person against the stored people and storing it happen as one step,
      * so simultaneous posts can neither lose data nor sneak past the integrity checks.
+     * When everything is stored, the change listeners are told which people were stored or changed.
      *
      * @return the person as it is stored now
      * @throws IntegrityViolationException if the person contradicts a relation that is stored already,
      *                                     in which case nothing is stored
      */
     public synchronized Person save(Person posted) {
+        idsChangedBySave.clear();
         Person person = find(posted.id())
                 .map(known -> known.mergedWith(posted))
                 .orElse(posted);
@@ -46,7 +52,17 @@ public class PersonStore {
         integrityChecker.check(person, this);
         put(person);
         referBackToPerson(person);
+        changeListeners.forEach(listener -> listener.accept(idsChangedBySave));
         return person;
+    }
+
+    /**
+     * Registers a listener that is told the ids of the people that were stored or changed by a save.
+     * It is called while the store is still locked, so it sees exactly the state after that save
+     * and no other save can interfere. It must be quick and must not save people itself.
+     */
+    public synchronized void onChange(Consumer<Set<Long>> listener) {
+        changeListeners.add(listener);
     }
 
     public Optional<Person> find(long id) {
@@ -126,6 +142,7 @@ public class PersonStore {
             removeFromIndexes(previous);
         }
         addToIndexes(person);
+        idsChangedBySave.add(person.id());
     }
 
     private void addToIndexes(Person person) {
