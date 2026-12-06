@@ -1,9 +1,10 @@
 package nl.bas.tkf;
 
+import static nl.bas.tkf.Family.AN_ADULT;
+import static nl.bas.tkf.Family.A_CHILD;
 import static nl.bas.tkf.PersonJson.person;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -37,9 +38,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @ContextConfiguration(initializers = IsolatedIgnoreListFile.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class PeopleApiIntegrationTest {
-
-    private static final LocalDate A_CHILD = LocalDate.now().minusYears(5);
-    private static final LocalDate AN_ADULT = LocalDate.now().minusYears(35);
 
     @Autowired
     private RestTestClient client;
@@ -213,31 +211,6 @@ class PeopleApiIntegrationTest {
                 .flatMap(family -> Stream.of(family.parent1, family.parent2))
                 .toArray(PersonJson[]::new);
         postAndExpectMatches(person(99999), allParents);
-    }
-
-    /** Two partners with three children, of whom only the first is under 18, who all name the same parents. */
-    private static final class Family {
-        private final PersonJson parent1;
-        private final PersonJson parent2;
-        private final PersonJson youngChild;
-        private final PersonJson olderChild;
-        private final PersonJson oldestChild;
-
-        /** The people get the ids base + 1 and 2 for the parents and base + 11, 12 and 13 for the children. */
-        Family(long base) {
-            long[] children = {base + 11, base + 12, base + 13};
-            parent1 = person(base + 1).named("Ada").bornOn(AN_ADULT)
-                    .withPartner(base + 2).withChildren(children);
-            parent2 = person(base + 2).named("Ben").bornOn(AN_ADULT)
-                    .withPartner(base + 1).withChildren(children);
-            youngChild = person(base + 11).named("Cleo").bornOn(A_CHILD).withParents(base + 1, base + 2);
-            olderChild = person(base + 12).named("Dan").bornOn(AN_ADULT).withParents(base + 1, base + 2);
-            oldestChild = person(base + 13).named("Eli").bornOn(AN_ADULT).withParents(base + 1, base + 2);
-        }
-
-        List<PersonJson> all() {
-            return List.of(parent1, parent2, youngChild, olderChild, oldestChild);
-        }
     }
 
     private RestTestClient.ResponseSpec post(Object person) {
