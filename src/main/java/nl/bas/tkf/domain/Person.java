@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.LongPredicate;
 
 /**
  * A person as we know it. Only the id is always known; everything else may be missing (yet).
@@ -89,6 +90,39 @@ public record Person(
         List<Long> children = new ArrayList<>(childIds);
         children.add(personId);
         return new Person(id, name, birthDate, parent1Id, parent2Id, partnerId, children);
+    }
+
+    /**
+     * This person without the references to the people for whom the test holds: such a partner or parent is
+     * dropped, and so is such a child. A person who refers to nobody of them is returned as it is.
+     */
+    public Person withoutReferencesTo(LongPredicate removed) {
+        if (!refersToAnyone(removed)) {
+            return this;
+        }
+        return new Person(
+                id,
+                name,
+                birthDate,
+                keepUnless(parent1Id, removed),
+                keepUnless(parent2Id, removed),
+                keepUnless(partnerId, removed),
+                childIds.stream().filter(childId -> !removed.test(childId)).toList());
+    }
+
+    private boolean refersToAnyone(LongPredicate test) {
+        return isReferenceTo(parent1Id, test)
+                || isReferenceTo(parent2Id, test)
+                || isReferenceTo(partnerId, test)
+                || childIds.stream().anyMatch(test::test);
+    }
+
+    private static boolean isReferenceTo(Long id, LongPredicate test) {
+        return id != null && test.test(id);
+    }
+
+    private static Long keepUnless(Long id, LongPredicate removed) {
+        return isReferenceTo(id, removed) ? null : id;
     }
 
     /**

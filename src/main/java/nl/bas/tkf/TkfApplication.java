@@ -1,6 +1,7 @@
 package nl.bas.tkf;
 
 import java.time.Clock;
+import nl.bas.tkf.domain.IgnoreList;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,11 @@ public class TkfApplication {
     @Bean
     Clock clock() {
         return Clock.systemDefaultZone();
+    }
+
+    @Bean
+    IgnoreList ignoreList() {
+        return IgnoreList.inMemory();
     }
 
 }

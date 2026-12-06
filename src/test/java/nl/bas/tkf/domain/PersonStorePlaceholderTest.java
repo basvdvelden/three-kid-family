@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class PersonStorePlaceholderTest {
 
-    private final PersonStore store = new PersonStore();
+    private final PersonStore store = new PersonStore(IgnoreList.inMemory());
 
     @Test
     void storesAPlaceholderForEveryPersonThatIsReferredTo() {
@@ -47,7 +47,8 @@ class PersonStorePlaceholderTest {
     void postingAPlaceholderItselfFillsItInAndKeepsWhatWasFilledInForIt() {
         store.save(new Person(10L, "Ada", null, null, null, null, List.of(4L)));
 
-        Person child = store.save(new Person(4L, "Byron", LocalDate.of(1836, 5, 12), null, null, null, null));
+        Person child = store.save(new Person(4L, "Byron", LocalDate.of(1836, 5, 12), null, null, null, null))
+                .orElseThrow();
 
         assertThat(child.name()).isEqualTo("Byron");
         assertThat(child.birthDate()).isEqualTo(LocalDate.of(1836, 5, 12));
@@ -78,7 +79,7 @@ class PersonStorePlaceholderTest {
     void aPostedChildKeepsTheParentWhoListsItWhenItNamesOnlyItsOtherParent() {
         store.save(new Person(10L, null, null, null, null, null, List.of(4L)));
 
-        Person child = store.save(new Person(4L, "Byron", null, 11L, null, null, null));
+        Person child = store.save(new Person(4L, "Byron", null, 11L, null, null, null)).orElseThrow();
 
         assertThat(child.parentIds()).containsExactlyInAnyOrder(10L, 11L);
     }
@@ -87,7 +88,7 @@ class PersonStorePlaceholderTest {
     void aPostedChildKeepsTheParentWhoListsItWhenItNamesThatParentAgain() {
         store.save(new Person(10L, null, null, null, null, null, List.of(4L)));
 
-        Person child = store.save(new Person(4L, "Byron", null, 10L, 11L, null, null));
+        Person child = store.save(new Person(4L, "Byron", null, 10L, 11L, null, null)).orElseThrow();
 
         assertThat(child.parentIds()).containsExactlyInAnyOrder(10L, 11L);
     }

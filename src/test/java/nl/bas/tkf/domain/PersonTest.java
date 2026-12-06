@@ -107,6 +107,39 @@ class PersonTest {
     }
 
     @Test
+    void dropsAPartnerAParentAndAChildWhoAreToBeRemovedAndKeepsTheRest() {
+        Person person = new Person(1L, "Ada", LocalDate.of(1815, 12, 10), 2L, 3L, 4L, List.of(5L, 6L, 7L));
+
+        Person withoutThem = person.withoutReferencesTo(id -> id == 3L || id == 4L || id == 6L);
+
+        assertThat(withoutThem).isEqualTo(
+                new Person(1L, "Ada", LocalDate.of(1815, 12, 10), 2L, null, null, List.of(5L, 7L)));
+    }
+
+    @Test
+    void dropsTheFirstParentWithoutMovingTheSecondOne() {
+        Person person = new Person(1L, null, null, 2L, 3L, null, null);
+
+        assertThat(person.withoutReferencesTo(id -> id == 2L).parent2Id()).isEqualTo(3L);
+        assertThat(person.withoutReferencesTo(id -> id == 2L).parent1Id()).isNull();
+    }
+
+    @Test
+    void isTheSamePersonWhenItRefersToNobodyWhoIsToBeRemoved() {
+        Person person = new Person(1L, "Ada", null, 2L, null, 4L, List.of(5L));
+
+        assertThat(person.withoutReferencesTo(id -> id == 99L)).isSameAs(person);
+        assertThat(Person.placeholder(1L).withoutReferencesTo(id -> true)).isEqualTo(Person.placeholder(1L));
+    }
+
+    @Test
+    void doesNotRemoveThePersonItself() {
+        Person person = new Person(1L, null, null, null, null, null, null);
+
+        assertThat(person.withoutReferencesTo(id -> id == 1L).id()).isEqualTo(1L);
+    }
+
+    @Test
     void knowsItsPartnerChildrenAndParents() {
         Person person = new Person(1L, null, null, 2L, 3L, 4L, List.of(5L, 6L));
 

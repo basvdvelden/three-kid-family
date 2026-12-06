@@ -21,7 +21,7 @@ class ThreeKidFamilyFinderTest {
     private static final LocalDate A_CHILD = TODAY.minusYears(6);
     private static final LocalDate AN_ADULT = TODAY.minusYears(30);
 
-    private final PersonStore store = new PersonStore();
+    private final PersonStore store = new PersonStore(IgnoreList.inMemory());
     private final ThreeKidFamilyFinder finder = new ThreeKidFamilyFinder(
             store, Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
 
@@ -136,7 +136,7 @@ class ThreeKidFamilyFinderTest {
     @Test
     void stopsFindingAFamilyWhenTheYoungestChildTurns18OvernightWithoutAnyNewPost() {
         SettableClock clock = new SettableClock(TODAY);
-        PersonStore ownStore = new PersonStore();
+        PersonStore ownStore = new PersonStore(IgnoreList.inMemory());
         ThreeKidFamilyFinder ownFinder = new ThreeKidFamilyFinder(ownStore, clock);
         postFamilyWithAChildWhoTurns18Tomorrow(ownStore);
         assertThat(ownFinder.findMatchingPeople()).extracting(Person::id).containsExactly(1L, 2L);
@@ -149,7 +149,7 @@ class ThreeKidFamilyFinderTest {
     @Test
     void stopsFindingAFamilyWhenTheYoungestChildTurns18OvernightAndTheNextPostComesIn() {
         SettableClock clock = new SettableClock(TODAY);
-        PersonStore ownStore = new PersonStore();
+        PersonStore ownStore = new PersonStore(IgnoreList.inMemory());
         ThreeKidFamilyFinder ownFinder = new ThreeKidFamilyFinder(ownStore, clock);
         postFamilyWithAChildWhoTurns18Tomorrow(ownStore);
         clock.setDay(TODAY.plusDays(1));
@@ -161,7 +161,7 @@ class ThreeKidFamilyFinderTest {
 
     @Test
     void findsAFamilyThatWasStoredBeforeTheFinderWasCreated() {
-        PersonStore ownStore = new PersonStore();
+        PersonStore ownStore = new PersonStore(IgnoreList.inMemory());
         postFamilyWithAChildWhoTurns18Tomorrow(ownStore);
 
         ThreeKidFamilyFinder lateFinder = new ThreeKidFamilyFinder(ownStore, Clock.fixed(
@@ -203,7 +203,7 @@ class ThreeKidFamilyFinderTest {
         int comparisons = 0;
         int comparisonsWithMatches = 0;
         for (long seed = 1; seed <= 30; seed++) {
-            PersonStore randomStore = new PersonStore();
+            PersonStore randomStore = new PersonStore(IgnoreList.inMemory());
             ThreeKidFamilyFinder randomFinder = new ThreeKidFamilyFinder(randomStore, Clock.fixed(
                     TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
             Random random = new Random(seed);

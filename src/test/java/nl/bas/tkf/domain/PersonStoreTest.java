@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class PersonStoreTest {
 
-    private final PersonStore store = new PersonStore();
+    private final PersonStore store = new PersonStore(IgnoreList.inMemory());
 
     @Test
     void findsAPersonThatWasSaved() {
@@ -33,7 +33,8 @@ class PersonStoreTest {
     void savingAnExistingPersonMergesInsteadOfReplacing() {
         store.save(new Person(1L, "Ada", null, null, null, null, List.of(5L)));
 
-        Person saved = store.save(new Person(1L, null, LocalDate.of(1815, 12, 10), null, null, null, null));
+        Person saved = store.save(new Person(1L, null, LocalDate.of(1815, 12, 10), null, null, null, null))
+                .orElseThrow();
 
         assertThat(saved.name()).isEqualTo("Ada");
         assertThat(saved.birthDate()).isEqualTo(LocalDate.of(1815, 12, 10));

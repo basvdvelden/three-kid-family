@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class PersonStoreIntegrityTest {
 
-    private final PersonStore store = new PersonStore();
+    private final PersonStore store = new PersonStore(IgnoreList.inMemory());
 
     @Test
     void partnersThatNameEachOtherAreAccepted() {
@@ -88,7 +88,7 @@ class PersonStoreIntegrityTest {
     void checksTheMergedPersonSoAMissingPartnerKeepsTheKnownPartner() {
         store.save(personWithPartner(1L, 2L));
 
-        Person saved = store.save(new Person(1L, "Ada", null, null, null, null, List.of()));
+        Person saved = store.save(new Person(1L, "Ada", null, null, null, null, List.of())).orElseThrow();
 
         assertThat(saved.partnerId()).isEqualTo(2L);
     }

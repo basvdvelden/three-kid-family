@@ -14,12 +14,12 @@ import org.springframework.stereotype.Component;
  *
  * <p>The people who match are kept up to date instead of worked out again for every question. Whether a person
  * matches only depends on the person, on their children, and on what we know about those children, so after a
- * save only the people who changed and the people who list them as a child have to be checked again.
+ * save or delete only the people who changed and the people who list them as a child have to be checked again.
  * Whether a child is under 18 also changes when a day passes, so on a new day everyone is checked again.
  *
  * <p>Whoever asks gets an immutable snapshot that is published in one step after a save, so nobody can see
  * half of the effect of a save. Locks are always taken in the order store, then finder: a save holds the lock
- * of the store when it calls {@link #recheckAfterSave}. So while holding the lock of this finder, only read
+ * of the store when it calls {@link #recheckAfterChange}. So while holding the lock of this finder, only read
  * the store with the methods that do not lock ({@code find} and {@code findAll}).
  */
 @Component
@@ -43,7 +43,7 @@ public class ThreeKidFamilyFinder {
     public ThreeKidFamilyFinder(PersonStore store, Clock clock) {
         this.store = store;
         this.clock = clock;
-        store.onChange(this::recheckAfterSave);
+        store.onChange(this::recheckAfterChange);
     }
 
     /**
@@ -59,9 +59,10 @@ public class ThreeKidFamilyFinder {
     }
 
     /**
-     * Called by the store while it is locked, after a save changed the people with the given ids.
+     * Called by the store while it is locked, after a save or delete changed the people with the given ids.
+     * That includes the people who were removed.
      */
-    private synchronized void recheckAfterSave(Set<Long> changedIds) {
+    private synchronized void recheckAfterChange(Set<Long> changedIds) {
         LocalDate today = LocalDate.now(clock);
         if (!today.equals(published.day())) {
             recheckEveryone(today);
