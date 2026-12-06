@@ -26,5 +26,25 @@ dependencies {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'load'
+    }
+}
+
+// Posts a lot of people to the running application and prints throughput and latency, see LoadTest.
+// Settings: -Dload.families=20000 -Dload.clients=16 -Dload.threeKidShare=0.02; add -Pprofile to record build/load.jfr
+tasks.register('loadTest', Test) {
+    group = 'verification'
+    description = 'Runs the load test against the real application and prints throughput and latency.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'load'
+    }
+    systemProperties System.properties.findAll { key, value -> key.startsWith('load.') }
+    if (project.hasProperty('profile')) {
+        jvmArgs '-XX:StartFlightRecording=filename=build/load.jfr,settings=profile'
+    }
+    testLogging.showStandardStreams = true
+    outputs.upToDateWhen { false }
 }
