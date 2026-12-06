@@ -1,6 +1,6 @@
 package nl.bas.tkf.domain;
 
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -11,33 +11,33 @@ class IntegrityChecker {
 
     /**
      * @param person the person as it is about to be stored
-     * @param people the people we have stored, by id
+     * @param store  the people we have stored
      * @throws IntegrityViolationException if the person contradicts a relation of a stored person
      */
-    void check(Person person, Map<Long, Person> people) {
-        checkPartner(person, people);
-        checkChildren(person, people);
-        checkParents(person, people);
+    void check(Person person, PersonStore store) {
+        checkPartner(person, store);
+        checkChildren(person, store);
+        checkParents(person, store);
     }
 
     /**
      * A partner relation goes both ways: if two people name each other, or one names the other,
      * nobody may name a third person. A partner that is not known (yet) never contradicts anything.
      */
-    private void checkPartner(Person person, Map<Long, Person> people) {
+    private void checkPartner(Person person, PersonStore store) {
         if (person.partnerId() == null) {
             return;
         }
         long partnerId = person.partnerId();
 
-        Person partner = people.get(partnerId);
-        if (partner != null && partner.partnerId() != null && !partner.hasPartner(person.id())) {
+        Optional<Person> partner = store.find(partnerId);
+        if (partner.isPresent() && partner.get().partnerId() != null && !partner.get().hasPartner(person.id())) {
             throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
-                    .formatted(person.id(), partnerId, partnerId, partner.partnerId()));
+                    .formatted(person.id(), partnerId, partnerId, partner.get().partnerId()));
         }
 
-        for (Person other : people.values()) {
-            if (other.hasPartner(person.id()) && other.id() != partnerId) {
+        for (Person other : store.findNamingAsPartner(person.id())) {
+            if (other.id() != partnerId) {
                 throw new IntegrityViolationException("Person %d cannot have partner %d: person %d already has partner %d"
                         .formatted(person.id(), partnerId, other.id(), person.id()));
             }
@@ -49,10 +49,9 @@ class IntegrityChecker {
      * cannot be listed as a child as well. A child with fewer parents, or not known yet, is fine:
      * that is a missing relation, not a contradiction.
      */
-    private void checkChildren(Person person, Map<Long, Person> people) {
+    private void checkChildren(Person person, PersonStore store) {
         for (long childId : person.childIds()) {
-            Person child = people.get(childId);
-            Set<Long> parentIds = child == null ? Set.of() : child.parentIds();
+            Set<Long> parentIds = store.find(childId).map(Person::parentIds).orElse(Set.of());
             if (parentIds.size() >= 2 && !parentIds.contains(person.id())) {
                 throw new IntegrityViolationException("Person %d cannot have child %d: person %d already has parents %s"
                         .formatted(person.id(), childId, childId, parentIds));
@@ -64,13 +63,13 @@ class IntegrityChecker {
      * The other way around: a person with two parents cannot be listed as a child by anyone else.
      * With fewer than two parents, whoever lists the person as a child has been added as a parent already.
      */
-    private void checkParents(Person person, Map<Long, Person> people) {
+    private void checkParents(Person person, PersonStore store) {
         Set<Long> parentIds = person.parentIds();
         if (parentIds.size() < 2) {
             return;
         }
-        for (Person other : people.values()) {
-            if (other.hasChild(person.id()) && !parentIds.contains(other.id())) {
+        for (Person other : store.findListingAsChild(person.id())) {
+            if (!parentIds.contains(other.id())) {
                 throw new IntegrityViolationException("Person %d cannot have parents %s: person %d already lists them as a child"
                         .formatted(person.id(), parentIds, other.id()));
             }

@@ -1,7 +1,11 @@
 package nl.bas.tkf.domain;
 
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -9,11 +13,18 @@ import org.springframework.stereotype.Component;
 
 /**
  * Keeps every person we have received in memory, by id.
+ *
+ * <p>Besides the people themselves it keeps two indexes that answer "who lists this person as a child?"
+ * and "who names this person as their partner?" without going through everybody. They are only changed
+ * and read while holding the lock of this store, and every change of a person goes through {@link #put}
+ * so that they cannot get out of step with the people.
  */
 @Component
 public class PersonStore {
 
     private final Map<Long, Person> peopleById = new ConcurrentHashMap<>();
+    private final Map<Long, Set<Long>> idsListingAsChild = new HashMap<>();
+    private final Map<Long, Set<Long>> idsNamingAsPartner = new HashMap<>();
     private final IntegrityChecker integrityChecker = new IntegrityChecker();
 
     /**
@@ -32,8 +43,8 @@ public class PersonStore {
                 .map(known -> known.mergedWith(posted))
                 .orElse(posted);
         person = withParentsWhoListThemAsChild(person);
-        integrityChecker.check(person, peopleById);
-        peopleById.put(person.id(), person);
+        integrityChecker.check(person, this);
+        put(person);
         referBackToPerson(person);
         return person;
     }
@@ -50,15 +61,34 @@ public class PersonStore {
     }
 
     /**
+     * Everyone who lists the person with this id as a child.
+     */
+    synchronized List<Person> findListingAsChild(long id) {
+        return peopleWithIds(idsListingAsChild.get(id));
+    }
+
+    /**
+     * Everyone who names the person with this id as their partner.
+     */
+    synchronized List<Person> findNamingAsPartner(long id) {
+        return peopleWithIds(idsNamingAsPartner.get(id));
+    }
+
+    private List<Person> peopleWithIds(Set<Long> ids) {
+        if (ids == null) {
+            return List.of();
+        }
+        return ids.stream().map(peopleById::get).toList();
+    }
+
+    /**
      * Posting a person must not lose the parents that were filled in for it because they list it as a child,
      * for instance when the person names only its other parent. They stay parents as long as there is room.
      */
     private Person withParentsWhoListThemAsChild(Person person) {
         Person result = person;
-        for (Person other : peopleById.values()) {
-            if (other.hasChild(person.id())) {
-                result = result.withParentIfRoom(other.id());
-            }
+        for (Person other : findListingAsChild(person.id())) {
+            result = result.withParentIfRoom(other.id());
         }
         return result;
     }
@@ -81,6 +111,46 @@ public class PersonStore {
 
     private void addReference(long id, UnaryOperator<Person> reference) {
         Person other = find(id).orElse(Person.placeholder(id));
-        peopleById.put(id, reference.apply(other));
+        Person updated = reference.apply(other);
+        if (updated != other) {
+            put(updated);
+        }
+    }
+
+    /**
+     * The only place where a person is stored, so that the indexes always match the people.
+     */
+    private void put(Person person) {
+        Person previous = peopleById.put(person.id(), person);
+        if (previous != null) {
+            removeFromIndexes(previous);
+        }
+        addToIndexes(person);
+    }
+
+    private void addToIndexes(Person person) {
+        for (long childId : person.childIds()) {
+            idsListingAsChild.computeIfAbsent(childId, id -> new LinkedHashSet<>()).add(person.id());
+        }
+        if (person.partnerId() != null) {
+            idsNamingAsPartner.computeIfAbsent(person.partnerId(), id -> new LinkedHashSet<>()).add(person.id());
+        }
+    }
+
+    private void removeFromIndexes(Person person) {
+        for (long childId : person.childIds()) {
+            removeFromIndex(idsListingAsChild, childId, person.id());
+        }
+        if (person.partnerId() != null) {
+            removeFromIndex(idsNamingAsPartner, person.partnerId(), person.id());
+        }
+    }
+
+    private static void removeFromIndex(Map<Long, Set<Long>> index, long key, long personId) {
+        Set<Long> ids = index.get(key);
+        ids.remove(personId);
+        if (ids.isEmpty()) {
+            index.remove(key);
+        }
     }
 }
