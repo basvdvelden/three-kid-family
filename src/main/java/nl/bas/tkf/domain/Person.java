@@ -19,6 +19,8 @@ public record Person(
         Long partnerId,
         List<Long> childIds) {
 
+    private static final int ADULT_AGE = 18;
+
     public Person {
         // Never null, never duplicated: listing the same child twice must not count as two children.
         childIds = childIds == null ? List.of() : List.copyOf(new LinkedHashSet<>(childIds));
@@ -87,6 +89,15 @@ public record Person(
         List<Long> children = new ArrayList<>(childIds);
         children.add(personId);
         return new Person(id, name, birthDate, parent1Id, parent2Id, partnerId, children);
+    }
+
+    /**
+     * Whether this person has not had their 18th birthday yet on the given day.
+     * Without a birth date we cannot tell, so then the answer is no. No other sanity checks:
+     * a birth date in the future simply counts as under 18.
+     */
+    public boolean isUnder18(LocalDate today) {
+        return birthDate != null && birthDate.plusYears(ADULT_AGE).isAfter(today);
     }
 
     public boolean hasPartner(long personId) {

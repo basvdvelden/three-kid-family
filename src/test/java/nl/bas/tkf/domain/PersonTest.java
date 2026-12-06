@@ -84,6 +84,29 @@ class PersonTest {
     }
 
     @Test
+    void isUnder18UntilTheDayOfTheEighteenthBirthday() {
+        LocalDate today = LocalDate.of(2026, 12, 7);
+
+        assertThat(bornOn(today.minusYears(10)).isUnder18(today)).isTrue();
+        assertThat(bornOn(today.minusYears(18).plusDays(1)).isUnder18(today)).isTrue();
+        assertThat(bornOn(today.minusYears(18)).isUnder18(today)).isFalse();
+        assertThat(bornOn(today.minusYears(18).minusDays(1)).isUnder18(today)).isFalse();
+        assertThat(bornOn(today.minusYears(40)).isUnder18(today)).isFalse();
+    }
+
+    @Test
+    void isNotUnder18WithoutABirthDate() {
+        assertThat(Person.placeholder(1L).isUnder18(LocalDate.of(2026, 12, 7))).isFalse();
+    }
+
+    @Test
+    void aBirthDateInTheFutureCountsAsUnder18() {
+        LocalDate today = LocalDate.of(2026, 12, 7);
+
+        assertThat(bornOn(today.plusYears(1)).isUnder18(today)).isTrue();
+    }
+
+    @Test
     void knowsItsPartnerChildrenAndParents() {
         Person person = new Person(1L, null, null, 2L, 3L, 4L, List.of(5L, 6L));
 
@@ -147,5 +170,9 @@ class PersonTest {
         Person other = new Person(2L, null, null, null, null, null, null);
 
         assertThatThrownBy(() -> known.mergedWith(other)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Person bornOn(LocalDate birthDate) {
+        return new Person(1L, null, birthDate, null, null, null, null);
     }
 }

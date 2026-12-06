@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
@@ -41,6 +42,13 @@ public class PersonStore {
 
     public Optional<Person> find(long id) {
         return Optional.ofNullable(peopleById.get(id));
+    }
+
+    /**
+     * Everyone we know, including placeholders, in no particular order.
+     */
+    public Stream<Person> findAll() {
+        return peopleById.values().stream();
     }
 
     /**
