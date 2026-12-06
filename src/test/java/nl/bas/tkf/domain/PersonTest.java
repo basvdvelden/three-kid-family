@@ -40,6 +40,22 @@ class PersonTest {
     }
 
     @Test
+    void capturesOnlyTheIdOfAReferencedPerson() {
+        String json = """
+                {
+                  "id": 42,
+                  "partner": { "id": 99, "name": "Charles Babbage", "birthDate": "1791-12-26" },
+                  "children": [{ "id": 77, "name": "Byron King-Noel" }]
+                }
+                """;
+
+        Person person = jsonMapper.readValue(json, Person.class);
+
+        assertThat(person.partner()).isEqualTo(new PersonReference(99L));
+        assertThat(person.children()).containsExactly(new PersonReference(77L));
+    }
+
+    @Test
     void onlyTheIdIsMandatory() {
         Person person = jsonMapper.readValue("{ \"id\": 42 }", Person.class);
 
