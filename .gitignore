@@ -1,4 +1,7 @@
 HELP.md
+
+### Ids of deleted people, written by the application ###
+/data/
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
