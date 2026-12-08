@@ -4,13 +4,23 @@ A Spring Boot application for the PinkRoccade "Three-Kid Family Challenge". Peop
 and every answer lists everybody we know who has a partner and exactly three children with that partner,
 of whom at least one is under 18. People can also be deleted, after which they are ignored forever.
 
+## Status: proof of concept
+
+This application is a proof of concept (PoC). Its purpose is to show the customer how the solution can work. It is not
+ready for production use.
+
+The case does not describe everything, so we had to make assumptions. We kept them simple on purpose, so that the PoC
+stays small and easy to understand. They are listed in "Assumptions" below. At the next meeting with the customer we
+will clarify the requirements and check each assumption. Where the real requirement is different, we will change the
+application.
+
 ## Running it
 
 You need a JDK 25 (the Gradle toolchain is set to 25). Use `gradlew.bat` on Windows.
 
 ```
 ./gradlew bootRun     # starts the application on http://localhost:8080
-./gradlew test        # unit and integration tests, about 15 seconds
+./gradlew test        # unit and integration tests, about 25 seconds
 ./gradlew loadTest    # load test that prints throughput and latency, see "Performance"
 ```
 
@@ -32,14 +42,14 @@ Both endpoints live at `/api/v1/people`. A person looks like this; only `id` is 
 
 ### `POST /api/v1/people`
 
-Stores one person, then answers with everybody who matches the pattern, whoever posted last.
+Stores one person, then answers with everybody who matches the pattern, not only the person that was just posted.
 
 | Status | When | Body |
 |--------|------|------|
 | `200` | at least one person matches | the matching people, ordered by id, with everything we know about them: fields we do not know are `null` |
 | `444` | nobody matches | none |
 | `400` | there is no `id`, a referenced person has no `id`, or the JSON cannot be read | problem detail with a `detail` |
-| `409` | the person contradicts a relation that is stored already, see "Integrity" | problem detail, for instance `Person 3 cannot have partner 2: person 2 already has partner 1`; nothing was stored |
+| `409` | the person contradicts a relation that is stored already, see "Assumptions" | problem detail, for instance `Person 3 cannot have partner 2: person 2 already has partner 1`; nothing was stored |
 
 ### `DELETE /api/v1/people`
 
@@ -70,6 +80,9 @@ not know is not under 18. A birth date in the future is under 18. A child who tu
 Both partners of a family match when both of them list the partner and the three children.
 
 ## Assumptions
+
+These are the choices we made for the proof of concept, where the case does not say what to do. None of them is final:
+each one is a question for the customer, to be answered at the next meeting.
 
 - **Storage is in memory.** There is no database. The one exception is the ignore list of deleted ids, see "Deleting".
 - **Integrity is enforced by rejecting.** A post that contradicts what is stored is rejected with `409`. Only a
@@ -122,8 +135,8 @@ controller/
   PersonDto               the JSON of the case, for requests and responses
 domain/
   Person                  an immutable record: ids only, merging, "with" methods for the references
-  PersonStore             all people by id, three indexes, save and delete as one step each
-  IntegrityChecker        the contradictions of a person with the stored people
+  PersonStore             all people by id, three indexes, save and delete
+  IntegrityChecker        the contradictions of a person with the stored people, throws IntegrityViolationException
   ReferenceIndex          "who lists / names this person as child, partner, parent?"
   ThreeKidFamilyFinder    keeps the people who match up to date
   IgnoreList              the ids of deleted people, in memory and in a file
@@ -203,9 +216,9 @@ checks that the people who match are exactly the ones its generator expects.
 
 `./gradlew test` runs everything except the load test.
 
-- **Unit tests** for each domain class. Two of them compare the indexes and the finder against a slow but obvious full
-  scan, over thousands of random posts that include posts that contradict each other, and for the indexes also random
-  deletes.
+- **Unit tests** for the domain classes; the integrity checks and the indexes are tested through `PersonStore`. Two of
+  them compare the indexes and the finder against a slow but obvious full scan, over thousands of random posts that
+  include posts that contradict each other, and for the indexes also random deletes.
 - **Controller tests** with the domain mocked: what is sent, what is replied.
 - **Integration tests** that start the whole application on a random port and use real HTTP. They cover the flows of
   the case from the outside: no match until a family is complete, any order of posting, partners that never post,
@@ -219,6 +232,7 @@ seeing that they fail.
 
 ## Limitations
 
+- This is a proof of concept, see "Status: proof of concept". The assumptions are not confirmed by the customer yet.
 - The people are lost when the application stops. Only the ignore list is kept, as one line per deleted id; it is read
   completely at start-up and never shrinks.
 - It is one instance. Saves are serialized by one lock, which showed up as about 0.5% of the CPU time in a profile.
