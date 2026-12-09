@@ -104,7 +104,8 @@ These are the interpretations that were needed on top of that:
 - **A partner relation goes both ways.** Person P naming Q as partner is rejected when Q already names somebody else,
   and when somebody else already names P.
 - **Posted children replace the stored list** instead of being added to it. An empty list counts as missing, so a list
-  of children can be replaced but never cleared.
+  of children can be replaced but never cleared. A child that is dropped from the list keeps its reference to the
+  parent, see "Limitations".
 - **Placeholders.** Everybody a posted person refers to is stored too, as a placeholder with only an id when we did not
   know them, and gets a reference back: a partner gets the partner, a parent gets the child, a child gets the parent,
   without ever replacing something that is known. So a partner who never posts is found and shown with what the
@@ -234,6 +235,12 @@ seeing that they fail.
 ## Limitations
 
 - This is a proof of concept, see "Status: proof of concept". The assumptions are not confirmed by the customer yet.
+- **A shorter list of children does not repair the other side.** Posting a person with fewer children replaces the
+  stored list, but a child that is dropped keeps naming that person as a parent. The two records then disagree, and
+  nothing repairs that: a partner who still lists all three children keeps matching, because all three still name
+  the other partner as a parent, even though that parent's own list has two children now. We only add references
+  to the other side, we do not take them away. Whether a dropped child should lose its parent, or the post should be
+  rejected, is a question for the customer.
 - The people are lost when the application stops. Only the ignore list is kept, as one line per deleted id; it is read
   completely at start-up and never shrinks.
 - It is one instance. Saves are serialized by one lock, which showed up as about 0.5% of the CPU time in a profile.
