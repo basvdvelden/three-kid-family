@@ -18,6 +18,12 @@ application.
 
 I spent a little over 3 hours on the assignment in total.
 
+## AI assistance
+
+I used Claude (Claude Code, an AI coding assistant) while working on this assignment, for the code, the tests and the
+documentation. The assumptions and the design choices are mine: I decided them and directed the work in small steps.
+Commits that were made with its help carry a `Co-Authored-By: Claude` line.
+
 ## Running it
 
 You need a JDK 25 (the Gradle toolchain is set to 25). Use `gradlew.bat` on Windows.
