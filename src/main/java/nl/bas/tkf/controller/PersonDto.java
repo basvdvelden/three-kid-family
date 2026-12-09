@@ -36,13 +36,28 @@ public record PersonDto(
     }
 
     /**
-     * @throws ResponseStatusException with status 400 if the id of this person or of a referenced person is missing
+     * @throws ResponseStatusException with status 400 if the id of this person or of a referenced person is missing,
+     *                                 or if this person refers to themselves
      */
     public Person toPerson() {
         if (id == null) {
             throw badRequest("id is required");
         }
-        return new Person(id, name, birthDate, idOf(parent1), idOf(parent2), idOf(partner), idsOf(children));
+        Person person = new Person(id, name, birthDate, idOf(parent1), idOf(parent2), idOf(partner), idsOf(children));
+        rejectSelfReference(person);
+        return person;
+    }
+
+    private static void rejectSelfReference(Person person) {
+        if (person.hasPartner(person.id())) {
+            throw badRequest("Person %d cannot be their own partner".formatted(person.id()));
+        }
+        if (person.parentIds().contains(person.id())) {
+            throw badRequest("Person %d cannot be their own parent".formatted(person.id()));
+        }
+        if (person.hasChild(person.id())) {
+            throw badRequest("Person %d cannot be their own child".formatted(person.id()));
+        }
     }
 
     private static Reference referenceTo(Long id) {

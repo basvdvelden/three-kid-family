@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.util.List;
 import nl.bas.tkf.domain.Person;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
@@ -99,6 +101,33 @@ class PersonDtoTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
                     assertThat(exception.getReason()).isEqualTo("A referenced person needs an id");
+                });
+    }
+
+    @Test
+    void rejectsAPersonWhoIsTheirOwnPartner() {
+        assertRejectedWith("{ \"id\": 42, \"partner\": { \"id\": 42 } }", "Person 42 cannot be their own partner");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{ \"id\": 42, \"parent1\": { \"id\": 42 } }",
+            "{ \"id\": 42, \"parent1\": { \"id\": 1 }, \"parent2\": { \"id\": 42 } }"})
+    void rejectsAPersonWhoIsTheirOwnParent(String json) {
+        assertRejectedWith(json, "Person 42 cannot be their own parent");
+    }
+
+    @Test
+    void rejectsAPersonWhoIsTheirOwnChild() {
+        assertRejectedWith(
+                "{ \"id\": 42, \"children\": [{ \"id\": 77 }, { \"id\": 42 }] }", "Person 42 cannot be their own child");
+    }
+
+    private void assertRejectedWith(String json, String reason) {
+        assertThatThrownBy(() -> read(json))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(exception.getReason()).isEqualTo(reason);
                 });
     }
 

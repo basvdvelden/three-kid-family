@@ -37,6 +37,15 @@ class PeopleApiErrorsIntegrationTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {
+            "{ \"id\": 1, \"partner\": { \"id\": 1 } }",
+            "{ \"id\": 1, \"parent2\": { \"id\": 1 } }",
+            "{ \"id\": 1, \"children\": [{ \"id\": 2 }, { \"id\": 1 }] }"})
+    void repliesWith400WhenAPersonRefersToThemselves(String body) {
+        post(body).expectStatus().isBadRequest();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"{ \"id\": 1 }", "[\"seventeen\"]", "[1, null]", "17"})
     void repliesWith400WhenWhatToDeleteIsNotAListOfIds(String body) {
         client.method(HttpMethod.DELETE).uri("/api/v1/people")

@@ -48,7 +48,7 @@ Stores one person, then answers with everybody who matches the pattern, not only
 |--------|------|------|
 | `200` | at least one person matches | the matching people, ordered by id, with everything we know about them: fields we do not know are `null` |
 | `444` | nobody matches | none |
-| `400` | there is no `id`, a referenced person has no `id`, or the JSON cannot be read | problem detail with a `detail` |
+| `400` | there is no `id`, a referenced person has no `id`, a person is their own partner, parent or child, or the JSON cannot be read | problem detail with a `detail` |
 | `409` | the person contradicts a relation that is stored already, see "Assumptions" | problem detail, for instance `Person 3 cannot have partner 2: person 2 already has partner 1`; nothing was stored |
 
 ### `DELETE /api/v1/people`
@@ -90,7 +90,8 @@ each one is a question for the customer, to be answered at the next meeting.
   missing is not a contradiction. This applies to parent and child, and to partners.
 - **Any field may be missing or `null`, except `id`.**
 - **There are no sanity checks on values.** A child may be born before its parent, birth dates may be in the future,
-  names may contain digits.
+  names may contain digits. The relations do have to make sense on their own: a person cannot be their own partner,
+  parent or child, which is rejected with `400` whatever is stored.
 - **Posting a person who exists already, merges.** Fields that are present replace the stored value; fields that are
   missing or `null` keep it.
 - **A referenced person only contributes its `id`.** Everything else inside `parent1`, `parent2`, `partner` and
