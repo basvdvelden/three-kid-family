@@ -14,6 +14,10 @@ stays small and easy to understand. They are listed in "Assumptions" below. At t
 will clarify the requirements and check each assumption. Where the real requirement is different, we will change the
 application.
 
+## Time spent
+
+I spent a little over 3 hours on the assignment in total.
+
 ## Running it
 
 You need a JDK 25 (the Gradle toolchain is set to 25). Use `gradlew.bat` on Windows.
